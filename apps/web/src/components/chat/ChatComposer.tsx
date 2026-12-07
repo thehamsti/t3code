@@ -537,6 +537,7 @@ export interface ChatComposerProps {
     submissionIntent?: ComposerSubmissionIntent,
   ) => void;
   onSteerNextQueuedMessage: () => boolean;
+  onEditLatestQueuedMessage: (repeat?: boolean) => boolean;
   captureDetachedSend?: () => (
     e?: { preventDefault: () => void },
     dispatchMode?: ComposerDispatchMode,
@@ -679,6 +680,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     onCompactContext,
     onSend,
     onSteerNextQueuedMessage,
+    onEditLatestQueuedMessage,
     captureDetachedSend,
     onResume,
     onInterrupt,
@@ -2751,6 +2753,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const canRecallPromptHistory = useStableCallback(
     (targetKey: string, edge: "start" | "end") =>
       composerDraftTargetKey === targetKey &&
+      !isEditingQueuedMessage &&
       pendingUserInputs.length === 0 &&
       composerImagesRef.current.length === 0 &&
       composerFilesRef.current.length === 0 &&
@@ -2778,6 +2781,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       isLiteralPendingAnswer,
       readPromptHistory,
       canRecallPromptHistory,
+      onEditLatestQueuedMessage,
       pendingPromptHistoryRef,
       promptHistoryPositionRef,
       composerDraftTarget,

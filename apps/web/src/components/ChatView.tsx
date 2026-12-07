@@ -2219,6 +2219,9 @@ export default function ChatView(props: ChatViewProps) {
   const steerNextQueuedMessage = (repeat = false) =>
     routeKind !== "draft" && queuedRunsControlRef.current?.steerNext(repeat) === true;
   const steerNextQueuedMessageStable = useStableCallback(steerNextQueuedMessage);
+  const editLatestQueuedMessage = (repeat = false) =>
+    routeKind !== "draft" && queuedRunsControlRef.current?.editLatest(repeat) === true;
+  const editLatestQueuedMessageStable = useStableCallback(editLatestQueuedMessage);
 
   const {
     activatePanelTerminalStable,
@@ -3176,9 +3179,7 @@ export default function ChatView(props: ChatViewProps) {
         return steerNextQueuedMessage(event.repeat);
       },
       "thread.editQueuedMessage": ({ event }) =>
-        routeKind !== "draft" &&
-        composerRef.current?.isCaretAtStart() === true &&
-        queuedRunsControlRef.current?.editLatest(event.repeat) === true,
+        composerRef.current?.isCaretAtStart() === true && editLatestQueuedMessage(event.repeat),
       "thread.stop": ({ event }) => {
         if (!canInterruptRunningThread) return false;
         if (!event.repeat) void onInterruptStable();
@@ -4288,6 +4289,7 @@ export default function ChatView(props: ChatViewProps) {
                                 onCompactContext={onComposerCompactContextStable}
                                 onSend={onComposerSendStable}
                                 onSteerNextQueuedMessage={steerNextQueuedMessageStable}
+                                onEditLatestQueuedMessage={editLatestQueuedMessageStable}
                                 captureDetachedSend={captureDetachedSend}
                                 onResume={onComposerResumeStable}
                                 onInterrupt={onInterruptStable}

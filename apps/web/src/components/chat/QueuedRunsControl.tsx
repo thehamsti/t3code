@@ -242,14 +242,12 @@ export function QueuedRunsControl({
     },
     // Leave the key to caret navigation while editing.
     editLatest(repeat) {
+      if (props.editingRunId !== null || props.editBlockedReason !== null || busyRunId !== null) {
+        return false;
+      }
+      if (optimisticQueued.length > 0) return true;
       const latest = queued.at(-1);
-      if (
-        !latest ||
-        latest.context?.guest !== undefined ||
-        props.editingRunId !== null ||
-        props.editBlockedReason !== null ||
-        busyRunId !== null
-      ) {
+      if (!latest || latest.context?.guest !== undefined) {
         return false;
       }
       if (!repeat) {

@@ -46,6 +46,7 @@ export function composerCommandKeyHandler(input: {
   readonly isLiteralPendingAnswer: boolean;
   readonly readPromptHistory: ChatComposerProps["readPromptHistory"];
   readonly canRecallPromptHistory: (targetKey: string, edge: "start" | "end") => boolean;
+  readonly onEditLatestQueuedMessage: (repeat: boolean) => boolean;
   readonly pendingPromptHistoryRef: RefObject<{ targetKey: string } | null>;
   readonly promptHistoryPositionRef: RefObject<{
     targetKey: string;
@@ -104,6 +105,7 @@ export function composerCommandKeyHandler(input: {
     isLiteralPendingAnswer,
     readPromptHistory,
     canRecallPromptHistory,
+    onEditLatestQueuedMessage,
     pendingPromptHistoryRef,
     promptHistoryPositionRef,
     composerDraftTarget,
@@ -162,6 +164,10 @@ export function composerCommandKeyHandler(input: {
         ? recalled.position
         : null;
     if (position === null && currentPrompt.length > 0) return false;
+    if (direction === "backward" && position === null && onEditLatestQueuedMessage(event.repeat)) {
+      pendingPromptHistoryRef.current = null;
+      return true;
+    }
 
     if (direction === "forward") {
       pendingPromptHistoryRef.current = null;

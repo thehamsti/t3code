@@ -1,7 +1,7 @@
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { DraftId } from "../../composerDraftStore";
+import { composerTargetKey, DraftId } from "../../composerDraftStore";
 import { composerCommandKeyHandler } from "./composerCommandKey";
 
 function setup(prompt: string, composerRichTextEnabled: boolean) {
@@ -27,6 +27,7 @@ function setup(prompt: string, composerRichTextEnabled: boolean) {
     isLiteralPendingAnswer: false,
     readPromptHistory: () => ({ entries: [], earlier: null }),
     canRecallPromptHistory: () => false,
+    onEditLatestQueuedMessage: () => false,
     pendingPromptHistoryRef: { current: null },
     promptHistoryPositionRef: { current: null },
     composerDraftTarget: DraftId.make("draft"),
@@ -76,7 +77,14 @@ function setup(prompt: string, composerRichTextEnabled: boolean) {
 }
 
 function keyEvent(key: string, shiftKey: boolean) {
-  return { key, shiftKey, ctrlKey: false, metaKey: false, altKey: false } as KeyboardEvent;
+  return {
+    key,
+    shiftKey,
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    repeat: false,
+  } as KeyboardEvent;
 }
 
 describe.each([false, true])("prompt suggestion keys (rich text: %s)", (richText) => {
@@ -174,4 +182,86 @@ describe("composer menu arrows", () => {
       expect(nudgeComposerMenuHighlight).not.toHaveBeenCalled();
     },
   );
+});
+
+describe("ArrowUp queued message editing", () => {
+  const historyEntries = [
+    {
+      id: "m1",
+      prompt: "previous sent message",
+      mentions: { threadContexts: [], environmentContexts: [] },
+    },
+    {
+      id: "m2",
+      prompt: "latest sent message",
+      mentions: { threadContexts: [], environmentContexts: [] },
+    },
+  ];
+
+  it("edits the latest queued message before recalling sent prompt history", () => {
+    const { input } = setup("", true);
+    const onEditLatestQueuedMessage = vi.fn(() => true);
+    const onKey = composerCommandKeyHandler({
+      ...input,
+      canRecallPromptHistory: () => true,
+      readPromptHistory: () => ({ entries: historyEntries, earlier: null }),
+      onEditLatestQueuedMessage,
+    });
+
+    expect(onKey("ArrowUp", keyEvent("ArrowUp", false))).toBe(true);
+    expect(onEditLatestQueuedMessage).toHaveBeenCalledWith(false);
+    expect(input.setComposerDraftPrompt).not.toHaveBeenCalled();
+  });
+
+  it("falls back to sent prompt history when no queued message can be edited", () => {
+    const { input } = setup("", true);
+    const onEditLatestQueuedMessage = vi.fn(() => false);
+    const onKey = composerCommandKeyHandler({
+      ...input,
+      canRecallPromptHistory: () => true,
+      readPromptHistory: () => ({ entries: historyEntries, earlier: null }),
+      onEditLatestQueuedMessage,
+    });
+
+    expect(onKey("ArrowUp", keyEvent("ArrowUp", false))).toBe(true);
+    expect(onEditLatestQueuedMessage).toHaveBeenCalledWith(false);
+    expect(input.setComposerDraftPrompt).toHaveBeenCalledWith(
+      input.composerDraftTarget,
+      "latest sent message",
+    );
+  });
+
+  it("does not edit a queued message when the composer has text or is already stepping history", () => {
+    const nonEmpty = setup("draft", true);
+    const editOnDraft = vi.fn(() => true);
+    const onKeyDraft = composerCommandKeyHandler({
+      ...nonEmpty.input,
+      canRecallPromptHistory: () => true,
+      readPromptHistory: () => ({ entries: historyEntries, earlier: null }),
+      onEditLatestQueuedMessage: editOnDraft,
+    });
+    expect(onKeyDraft("ArrowUp", keyEvent("ArrowUp", false))).toBe(false);
+    expect(editOnDraft).not.toHaveBeenCalled();
+
+    const browsing = setup("latest sent message", true);
+    const editWhileBrowsing = vi.fn(() => true);
+    const onKeyBrowsing = composerCommandKeyHandler({
+      ...browsing.input,
+      canRecallPromptHistory: () => true,
+      readPromptHistory: () => ({ entries: historyEntries, earlier: null }),
+      promptHistoryPositionRef: {
+        current: {
+          targetKey: composerTargetKey(browsing.input.composerDraftTarget),
+          position: { entryId: "m2", recalled: "latest sent message" },
+        },
+      },
+      onEditLatestQueuedMessage: editWhileBrowsing,
+    });
+    expect(onKeyBrowsing("ArrowUp", keyEvent("ArrowUp", false))).toBe(true);
+    expect(editWhileBrowsing).not.toHaveBeenCalled();
+    expect(browsing.input.setComposerDraftPrompt).toHaveBeenCalledWith(
+      browsing.input.composerDraftTarget,
+      "previous sent message",
+    );
+  });
 });
